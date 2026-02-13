@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📊 Sentiment Timeline</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      color: #f1f1f1;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    h1 {
+      font-size: 42px;
+      background: linear-gradient(45deg, #4facfe, #00f2fe);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #b0c4de;
+      font-size: 16px;
+    }
+    .controls {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      padding: 30px;
+      border-radius: 20px;
+      margin-bottom: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .input-section {
+      margin-bottom: 25px;
+    }
+    label {
+      display: block;
+      margin-bottom: 10px;
+      color: #4facfe;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 15px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(79, 172, 254, 0.3);
+      border-radius: 12px;
+      color: white;
+      font-size: 14px;
+      font-family: monospace;
+      resize: vertical;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: #4facfe;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .help-text {
+      font-size: 12px;
+      color: #888;
+      margin-top: 8px;
+    }
+    button {
+      width: 100%;
+      padding: 18px;
+      background: linear-gradient(45deg, #4facfe, #00f2fe);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s;
+      margin-top: 15px;
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(79, 172, 254, 0.4);
+    }
+    .chart-container {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      padding: 30px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 30px;
+      display: none;
+    }
+    .chart-container.show {
+      display: block;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      margin-top: 30px;
+    }
+    .stat-card {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 20px;
+      border-radius: 15px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 32px;
+      font-weight: 800;
+      color: #4facfe;
+      margin-bottom: 5px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #888;
+      text-transform: uppercase;
+    }
+    .examples {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .example-btn {
+      padding: 8px 16px;
+      background: rgba(79, 172, 254, 0.2);
+      border: 1px solid rgba(79, 172, 254, 0.4);
+      border-radius: 8px;
+      color: #4facfe;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .example-btn:hover {
+      background: rgba(79, 172, 254, 0.3);
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📊 Sentiment Timeline</h1>
+      <p class="subtitle">Track how sentiment changes over time - conversations, reviews, social media, anything</p>
+    </div>
+
+    <div class="controls">
+      <div class="input-section">
+        <label for="dataInput">📝 Paste your timestamped text data</label>
+        <textarea id="dataInput" placeholder="Format: YYYY-MM-DD | Your text here&#10;2024-01-01 | This product is amazing!&#10;2024-01-02 | Having some issues with the app&#10;2024-01-03 | Customer support was super helpful!"></textarea>
+        <div class="help-text">Format: Each line should start with a date (YYYY-MM-DD) followed by | and your text</div>
+        
+        <div class="examples">
+          <button class="example-btn" onclick="loadExample('product')">📦 Product Reviews (Small)</button>
+          <button class="example-btn" onclick="loadExample('social')">🐦 Social Media (Medium)</button>
+          <button class="example-btn" onclick="loadExample('support')">💬 Support Tickets (Large)</button>
+          <button class="example-btn" onclick="downloadSample('small')" style="background: rgba(0, 184, 148, 0.2); border-color: rgba(0, 184, 148, 0.4); color: #00b894;">💾 Download Small</button>
+          <button class="example-btn" onclick="downloadSample('medium')" style="background: rgba(0, 184, 148, 0.2); border-color: rgba(0, 184, 148, 0.4); color: #00b894;">💾 Download Medium</button>
+          <button class="example-btn" onclick="downloadSample('large')" style="background: rgba(0, 184, 148, 0.2); border-color: rgba(0, 184, 148, 0.4); color: #00b894;">💾 Download Large</button>
+        </div>
+      </div>
+
+      <button onclick="analyzeSentiment()">🔍 Analyze Sentiment</button>
+    </div>
+
+    <div id="chartContainer" class="chart-container">
+      <canvas id="sentimentChart"></canvas>
+      
+      <div class="stats">
+        <div class="stat-card">
+          <div class="stat-value" id="avgSentiment">0</div>
+          <div class="stat-label">Avg Sentiment</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="positiveCount">0</div>
+          <div class="stat-label">Positive</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="negativeCount">0</div>
+          <div class="stat-label">Negative</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="neutralCount">0</div>
+          <div class="stat-label">Neutral</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let chart = null;
+
+    const examples = {
+      product: `2024-01-01 | This product exceeded my expectations! Love it!
+2024-01-02 | Quality is okay, but shipping took forever
+2024-01-03 | Terrible experience. Product arrived damaged
+2024-01-04 | Customer service was amazing and fixed everything
+2024-01-05 | Pretty good overall, would recommend
+2024-01-06 | Not worth the price in my opinion
+2024-01-07 | Absolutely perfect! Best purchase this year!
+2024-01-08 | Good value for money, happy with purchase
+2024-01-09 | Packaging was terrible, product fine though
+2024-01-10 | Exceeded expectations in every way!`,
+      
+      social: `2024-01-01 | Happy New Year everyone! Excited for 2024!
+2024-01-02 | Disappointed by today's news announcement
+2024-01-03 | Just launched our new feature! Check it out!
+2024-01-04 | Having a rough day, everything going wrong
+2024-01-05 | Grateful for all the support from the community
+2024-01-06 | This policy change is frustrating
+2024-01-07 | Amazing collaboration today! Team is killing it!`,
+      
+      support: `2024-01-01 | Issue with login, can't access my account
+2024-01-02 | Thank you for the quick resolution!
+2024-01-03 | Still experiencing the same problem, very frustrated
+2024-01-04 | Support team was helpful and patient
+2024-01-05 | App is crashing constantly, this is unacceptable
+2024-01-06 | Much better after the update, thanks!
+2024-01-07 | Love the new features, everything working smoothly
+2024-01-08 | Payment processing failed multiple times
+2024-01-09 | Response time was incredible, issue fixed in 10 minutes
+2024-01-10 | Feature request: would love dark mode
+2024-01-11 | Bug with notifications, not receiving alerts
+2024-01-12 | Latest update broke my workflow completely
+2024-01-13 | Support went above and beyond to help
+2024-01-14 | Interface is confusing and hard to navigate
+2024-01-15 | Performance improvements are noticeable and appreciated
+2024-01-16 | Data export feature doesn't work as expected
+2024-01-17 | Amazing product, worth every penny
+2024-01-18 | Sync issues across devices, very annoying
+2024-01-19 | Customer success team is outstanding
+2024-01-20 | Critical bug causing data loss, needs immediate fix
+2024-01-21 | Back to normal after hotfix, thank you team
+2024-01-22 | Mobile app needs serious improvements
+2024-01-23 | Best support experience I've ever had
+2024-01-24 | Integration with third-party tools is broken
+2024-01-25 | Updates keep getting better, loving the direction
+2024-01-26 | Account settings are impossible to find
+2024-01-27 | Onboarding process was smooth and intuitive
+2024-01-28 | Billing error charged me twice
+2024-01-29 | Refund processed quickly, great service
+2024-01-30 | Feature parity between web and mobile needed`
+    };
+
+    function downloadSample(size) {
+      let data;
+      if (size === 'small') {
+        data = examples.product;
+      } else if (size === 'medium') {
+        data = examples.social;
+      } else {
+        data = examples.support;
+      }
+      
+      const blob = new Blob([data], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sentiment-sample-${size}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadExample(type) {
+      document.getElementById('dataInput').value = examples[type];
+    }
+
+    function calculateSentiment(text) {
+      const positive = ['good', 'great', 'excellent', 'amazing', 'love', 'best', 'perfect', 'wonderful', 'fantastic', 'awesome', 'happy', 'helpful', 'grateful', 'excited', 'better', 'smoothly', 'exceeded'];
+      const negative = ['bad', 'terrible', 'awful', 'hate', 'worst', 'horrible', 'poor', 'disappointing', 'frustrated', 'disappointed', 'rough', 'wrong', 'frustrating', 'damaged', 'crashing', 'unacceptable', 'issues'];
+      
+      const words = text.toLowerCase().split(/\W+/);
+      let score = 0;
+      
+      words.forEach(word => {
+        if (positive.includes(word)) score += 1;
+        if (negative.includes(word)) score -= 1;
+      });
+      
+      return Math.max(-1, Math.min(1, score / Math.sqrt(words.length)));
+    }
+
+    function analyzeSentiment() {
+      const input = document.getElementById('dataInput').value.trim();
+      if (!input) return;
+
+      const lines = input.split('\n').filter(l => l.trim());
+      const data = [];
+      
+      lines.forEach(line => {
+        const match = line.match(/^(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/);
+        if (match) {
+          const [, date, text] = match;
+          const sentiment = calculateSentiment(text);
+          data.push({ date, text, sentiment });
+        }
+      });
+
+      if (data.length === 0) {
+        alert('No valid data found. Make sure each line starts with YYYY-MM-DD | followed by text');
+        return;
+      }
+
+      data.sort((a, b) => new Date(a.date) - new Date(b.date));
+      
+      renderChart(data);
+      updateStats(data);
+    }
+
+    function renderChart(data) {
+      const ctx = document.getElementById('sentimentChart');
+      
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.map(d => d.date),
+          datasets: [{
+            label: 'Sentiment Score',
+            data: data.map(d => d.sentiment),
+            borderColor: '#4facfe',
+            backgroundColor: 'rgba(79, 172, 254, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 6,
+            pointBackgroundColor: '#4facfe',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointHoverRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const item = data[context.dataIndex];
+                  return [
+                    `Sentiment: ${item.sentiment.toFixed(2)}`,
+                    `Text: ${item.text.substring(0, 60)}...`
+                  ];
+                }
+              },
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              padding: 12,
+              titleColor: '#4facfe',
+              bodyColor: '#fff'
+            }
+          },
+          scales: {
+            y: {
+              min: -1,
+              max: 1,
+              grid: {
+                color: 'rgba(255, 255, 255, 0.1)'
+              },
+              ticks: {
+                color: '#888',
+                callback: function(value) {
+                  if (value > 0.5) return 'Very Positive';
+                  if (value > 0) return 'Positive';
+                  if (value > -0.5) return 'Negative';
+                  return 'Very Negative';
+                }
+              }
+            },
+            x: {
+              grid: {
+                color: 'rgba(255, 255, 255, 0.05)'
+              },
+              ticks: {
+                color: '#888'
+              }
+            }
+          }
+        }
+      });
+
+      document.getElementById('chartContainer').classList.add('show');
+    }
+
+    function updateStats(data) {
+      const avg = data.reduce((sum, d) => sum + d.sentiment, 0) / data.length;
+      const positive = data.filter(d => d.sentiment > 0.2).length;
+      const negative = data.filter(d => d.sentiment < -0.2).length;
+      const neutral = data.length - positive - negative;
+
+      document.getElementById('avgSentiment').textContent = avg.toFixed(2);
+      document.getElementById('positiveCount').textContent = positive;
+      document.getElementById('negativeCount').textContent = negative;
+      document.getElementById('neutralCount').textContent = neutral;
+    }
+  </script>
+</body>
+</html>
