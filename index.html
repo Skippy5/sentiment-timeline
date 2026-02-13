@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>📊 Sentiment Timeline</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -52,44 +53,97 @@
       font-weight: 600;
       font-size: 14px;
     }
-    textarea {
-      width: 100%;
-      min-height: 120px;
+    .file-upload-area {
+      border: 3px dashed rgba(79, 172, 254, 0.3);
+      border-radius: 12px;
+      padding: 40px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-bottom: 20px;
+    }
+    .file-upload-area:hover {
+      border-color: #4facfe;
+      background: rgba(79, 172, 254, 0.1);
+    }
+    .file-upload-area.dragover {
+      border-color: #00f2fe;
+      background: rgba(0, 242, 254, 0.15);
+    }
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 15px;
+    }
+    .upload-text {
+      font-size: 18px;
+      color: #4facfe;
+      margin-bottom: 8px;
+    }
+    .upload-subtext {
+      font-size: 13px;
+      color: #888;
+    }
+    .file-input {
+      display: none;
+    }
+    .sample-data-section {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    select {
       padding: 15px;
       background: rgba(255, 255, 255, 0.05);
       border: 2px solid rgba(79, 172, 254, 0.3);
       border-radius: 12px;
       color: white;
       font-size: 14px;
-      font-family: monospace;
-      resize: vertical;
+      cursor: pointer;
     }
-    textarea:focus {
+    select:focus {
       outline: none;
       border-color: #4facfe;
       background: rgba(255, 255, 255, 0.1);
     }
-    .help-text {
-      font-size: 12px;
-      color: #888;
-      margin-top: 8px;
+    select option {
+      background: #1e3c72;
+      color: white;
+    }
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
     }
     button {
-      width: 100%;
       padding: 18px;
-      background: linear-gradient(45deg, #4facfe, #00f2fe);
       border: none;
       border-radius: 12px;
       color: white;
       font-size: 18px;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 0.2s;
-      margin-top: 15px;
+      transition: all 0.2s;
     }
-    button:hover {
+    .btn-primary {
+      background: linear-gradient(45deg, #4facfe, #00f2fe);
+    }
+    .btn-primary:hover {
       transform: translateY(-2px);
       box-shadow: 0 8px 20px rgba(79, 172, 254, 0.4);
+    }
+    .btn-secondary {
+      background: linear-gradient(45deg, #00b894, #00cec9);
+    }
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 184, 148, 0.4);
+    }
+    .btn-secondary:disabled {
+      background: rgba(255, 255, 255, 0.1);
+      cursor: not-allowed;
+      opacity: 0.5;
     }
     .chart-container {
       background: rgba(255, 255, 255, 0.08);
@@ -126,25 +180,33 @@
       color: #888;
       text-transform: uppercase;
     }
-    .examples {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 10px;
+    .file-info {
+      text-align: center;
+      color: #00b894;
+      margin-bottom: 15px;
+      font-size: 14px;
     }
-    .example-btn {
-      padding: 8px 16px;
-      background: rgba(79, 172, 254, 0.2);
-      border: 1px solid rgba(79, 172, 254, 0.4);
-      border-radius: 8px;
-      color: #4facfe;
-      cursor: pointer;
-      font-size: 12px;
-      transition: all 0.2s;
+    .divider {
+      text-align: center;
+      margin: 30px 0;
+      color: #888;
+      font-size: 14px;
+      position: relative;
     }
-    .example-btn:hover {
-      background: rgba(79, 172, 254, 0.3);
-      transform: translateY(-1px);
+    .divider::before,
+    .divider::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 45%;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .divider::before {
+      left: 0;
+    }
+    .divider::after {
+      right: 0;
     }
   </style>
 </head>
@@ -152,26 +214,44 @@
   <div class="container">
     <div class="header">
       <h1>📊 Sentiment Timeline</h1>
-      <p class="subtitle">Track how sentiment changes over time - conversations, reviews, social media, anything</p>
+      <p class="subtitle">Upload CSV/XLSX files or use sample data to track sentiment over time</p>
     </div>
 
     <div class="controls">
+      <!-- File Upload -->
       <div class="input-section">
-        <label for="dataInput">📝 Paste your timestamped text data</label>
-        <textarea id="dataInput" placeholder="Format: YYYY-MM-DD | Your text here&#10;2024-01-01 | This product is amazing!&#10;2024-01-02 | Having some issues with the app&#10;2024-01-03 | Customer support was super helpful!"></textarea>
-        <div class="help-text">Format: Each line should start with a date (YYYY-MM-DD) followed by | and your text</div>
-        
-        <div class="examples">
-          <button class="example-btn" onclick="loadExample('product')">📦 Product Reviews (Small)</button>
-          <button class="example-btn" onclick="loadExample('social')">🐦 Social Media (Medium)</button>
-          <button class="example-btn" onclick="loadExample('support')">💬 Support Tickets (Large)</button>
-          <button class="example-btn" onclick="downloadSample('small')" style="background: rgba(0, 184, 148, 0.2); border-color: rgba(0, 184, 148, 0.4); color: #00b894;">💾 Download Small</button>
-          <button class="example-btn" onclick="downloadSample('medium')" style="background: rgba(0, 184, 148, 0.2); border-color: rgba(0, 184, 148, 0.4); color: #00b894;">💾 Download Medium</button>
-          <button class="example-btn" onclick="downloadSample('large')" style="background: rgba(0, 184, 148, 0.2); border-color: rgba(0, 184, 148, 0.4); color: #00b894;">💾 Download Large</button>
+        <label>📁 Upload Your Data</label>
+        <div class="file-upload-area" id="uploadArea">
+          <div class="upload-icon">📊</div>
+          <div class="upload-text">Drag & drop or click to upload</div>
+          <div class="upload-subtext">CSV or XLSX files accepted</div>
+        </div>
+        <input type="file" id="fileInput" class="file-input" accept=".csv,.xlsx,.xls">
+        <div id="fileInfo" class="file-info" style="display: none;"></div>
+      </div>
+
+      <div class="divider">OR</div>
+
+      <!-- Sample Data Section -->
+      <div class="input-section">
+        <label>🎯 Use Sample Data</label>
+        <div class="sample-data-section">
+          <select id="sampleSelect">
+            <option value="">Choose a sample dataset...</option>
+            <option value="product">📦 Product Reviews (10 entries)</option>
+            <option value="social">🐦 Social Media (7 entries)</option>
+            <option value="support">💬 Support Tickets (30 entries)</option>
+          </select>
+          <button class="btn-primary" onclick="loadSample()">Load Sample</button>
+          <button class="btn-secondary" id="downloadBtn" onclick="downloadData()" disabled>💾 Download</button>
         </div>
       </div>
 
-      <button onclick="analyzeSentiment()">🔍 Analyze Sentiment</button>
+      <!-- Action Buttons -->
+      <div class="action-buttons">
+        <button class="btn-primary" onclick="analyzeSentiment()">🔍 Analyze Sentiment</button>
+        <button class="btn-secondary" onclick="resetAll()">🔄 Clear & Reset</button>
+      </div>
     </div>
 
     <div id="chartContainer" class="chart-container">
@@ -200,85 +280,214 @@
 
   <script>
     let chart = null;
+    let currentData = [];
 
-    const examples = {
-      product: `2024-01-01 | This product exceeded my expectations! Love it!
-2024-01-02 | Quality is okay, but shipping took forever
-2024-01-03 | Terrible experience. Product arrived damaged
-2024-01-04 | Customer service was amazing and fixed everything
-2024-01-05 | Pretty good overall, would recommend
-2024-01-06 | Not worth the price in my opinion
-2024-01-07 | Absolutely perfect! Best purchase this year!
-2024-01-08 | Good value for money, happy with purchase
-2024-01-09 | Packaging was terrible, product fine though
-2024-01-10 | Exceeded expectations in every way!`,
+    const sampleDatasets = {
+      product: [
+        { date: '2024-01-01', text: 'This product exceeded my expectations! Love it!' },
+        { date: '2024-01-02', text: 'Quality is okay, but shipping took forever' },
+        { date: '2024-01-03', text: 'Terrible experience. Product arrived damaged' },
+        { date: '2024-01-04', text: 'Customer service was amazing and fixed everything' },
+        { date: '2024-01-05', text: 'Pretty good overall, would recommend' },
+        { date: '2024-01-06', text: 'Not worth the price in my opinion' },
+        { date: '2024-01-07', text: 'Absolutely perfect! Best purchase this year!' },
+        { date: '2024-01-08', text: 'Good value for money, happy with purchase' },
+        { date: '2024-01-09', text: 'Packaging was terrible, product fine though' },
+        { date: '2024-01-10', text: 'Exceeded expectations in every way!' }
+      ],
       
-      social: `2024-01-01 | Happy New Year everyone! Excited for 2024!
-2024-01-02 | Disappointed by today's news announcement
-2024-01-03 | Just launched our new feature! Check it out!
-2024-01-04 | Having a rough day, everything going wrong
-2024-01-05 | Grateful for all the support from the community
-2024-01-06 | This policy change is frustrating
-2024-01-07 | Amazing collaboration today! Team is killing it!`,
+      social: [
+        { date: '2024-01-01', text: 'Happy New Year everyone! Excited for 2024!' },
+        { date: '2024-01-02', text: 'Disappointed by today\'s news announcement' },
+        { date: '2024-01-03', text: 'Just launched our new feature! Check it out!' },
+        { date: '2024-01-04', text: 'Having a rough day, everything going wrong' },
+        { date: '2024-01-05', text: 'Grateful for all the support from the community' },
+        { date: '2024-01-06', text: 'This policy change is frustrating' },
+        { date: '2024-01-07', text: 'Amazing collaboration today! Team is killing it!' }
+      ],
       
-      support: `2024-01-01 | Issue with login, can't access my account
-2024-01-02 | Thank you for the quick resolution!
-2024-01-03 | Still experiencing the same problem, very frustrated
-2024-01-04 | Support team was helpful and patient
-2024-01-05 | App is crashing constantly, this is unacceptable
-2024-01-06 | Much better after the update, thanks!
-2024-01-07 | Love the new features, everything working smoothly
-2024-01-08 | Payment processing failed multiple times
-2024-01-09 | Response time was incredible, issue fixed in 10 minutes
-2024-01-10 | Feature request: would love dark mode
-2024-01-11 | Bug with notifications, not receiving alerts
-2024-01-12 | Latest update broke my workflow completely
-2024-01-13 | Support went above and beyond to help
-2024-01-14 | Interface is confusing and hard to navigate
-2024-01-15 | Performance improvements are noticeable and appreciated
-2024-01-16 | Data export feature doesn't work as expected
-2024-01-17 | Amazing product, worth every penny
-2024-01-18 | Sync issues across devices, very annoying
-2024-01-19 | Customer success team is outstanding
-2024-01-20 | Critical bug causing data loss, needs immediate fix
-2024-01-21 | Back to normal after hotfix, thank you team
-2024-01-22 | Mobile app needs serious improvements
-2024-01-23 | Best support experience I've ever had
-2024-01-24 | Integration with third-party tools is broken
-2024-01-25 | Updates keep getting better, loving the direction
-2024-01-26 | Account settings are impossible to find
-2024-01-27 | Onboarding process was smooth and intuitive
-2024-01-28 | Billing error charged me twice
-2024-01-29 | Refund processed quickly, great service
-2024-01-30 | Feature parity between web and mobile needed`
+      support: [
+        { date: '2024-01-01', text: 'Issue with login, can\'t access my account' },
+        { date: '2024-01-02', text: 'Thank you for the quick resolution!' },
+        { date: '2024-01-03', text: 'Still experiencing the same problem, very frustrated' },
+        { date: '2024-01-04', text: 'Support team was helpful and patient' },
+        { date: '2024-01-05', text: 'App is crashing constantly, this is unacceptable' },
+        { date: '2024-01-06', text: 'Much better after the update, thanks!' },
+        { date: '2024-01-07', text: 'Love the new features, everything working smoothly' },
+        { date: '2024-01-08', text: 'Payment processing failed multiple times' },
+        { date: '2024-01-09', text: 'Response time was incredible, issue fixed in 10 minutes' },
+        { date: '2024-01-10', text: 'Feature request: would love dark mode' },
+        { date: '2024-01-11', text: 'Bug with notifications, not receiving alerts' },
+        { date: '2024-01-12', text: 'Latest update broke my workflow completely' },
+        { date: '2024-01-13', text: 'Support went above and beyond to help' },
+        { date: '2024-01-14', text: 'Interface is confusing and hard to navigate' },
+        { date: '2024-01-15', text: 'Performance improvements are noticeable and appreciated' },
+        { date: '2024-01-16', text: 'Data export feature doesn\'t work as expected' },
+        { date: '2024-01-17', text: 'Amazing product, worth every penny' },
+        { date: '2024-01-18', text: 'Sync issues across devices, very annoying' },
+        { date: '2024-01-19', text: 'Customer success team is outstanding' },
+        { date: '2024-01-20', text: 'Critical bug causing data loss, needs immediate fix' },
+        { date: '2024-01-21', text: 'Back to normal after hotfix, thank you team' },
+        { date: '2024-01-22', text: 'Mobile app needs serious improvements' },
+        { date: '2024-01-23', text: 'Best support experience I\'ve ever had' },
+        { date: '2024-01-24', text: 'Integration with third-party tools is broken' },
+        { date: '2024-01-25', text: 'Updates keep getting better, loving the direction' },
+        { date: '2024-01-26', text: 'Account settings are impossible to find' },
+        { date: '2024-01-27', text: 'Onboarding process was smooth and intuitive' },
+        { date: '2024-01-28', text: 'Billing error charged me twice' },
+        { date: '2024-01-29', text: 'Refund processed quickly, great service' },
+        { date: '2024-01-30', text: 'Feature parity between web and mobile needed' }
+      ]
     };
 
-    function downloadSample(size) {
-      let data;
-      if (size === 'small') {
-        data = examples.product;
-      } else if (size === 'medium') {
-        data = examples.social;
+    // File upload handling
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const fileInfo = document.getElementById('fileInfo');
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', () => {
+      uploadArea.classList.remove('dragover');
+    });
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    function handleFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      
+      if (!['csv', 'xlsx', 'xls'].includes(ext)) {
+        alert('Please upload a CSV or XLSX file');
+        return;
+      }
+
+      fileInfo.textContent = `📄 ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      fileInfo.style.display = 'block';
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (ext === 'csv') {
+          parseCSV(e.target.result);
+        } else {
+          parseExcel(e.target.result);
+        }
+      };
+      
+      if (ext === 'csv') {
+        reader.readAsText(file);
       } else {
-        data = examples.support;
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function parseCSV(text) {
+      const lines = text.split('\n').filter(l => l.trim());
+      currentData = [];
+      
+      // Skip header if present
+      const startIdx = lines[0].toLowerCase().includes('date') ? 1 : 0;
+      
+      for (let i = startIdx; i < lines.length; i++) {
+        const parts = lines[i].split(/[,|\t]/);
+        if (parts.length >= 2) {
+          const date = parts[0].trim();
+          const text = parts.slice(1).join(' ').trim();
+          if (date.match(/\d{4}-\d{2}-\d{2}/) && text) {
+            currentData.push({ date, text });
+          }
+        }
       }
       
-      const blob = new Blob([data], { type: 'text/plain' });
+      document.getElementById('downloadBtn').disabled = false;
+      if (currentData.length > 0) {
+        alert(`✅ Loaded ${currentData.length} entries from CSV`);
+      } else {
+        alert('❌ No valid data found. Expected format: date,text or date|text');
+      }
+    }
+
+    function parseExcel(data) {
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+      
+      currentData = [];
+      
+      // Skip header if present
+      const startIdx = (rows[0] && rows[0][0] && rows[0][0].toString().toLowerCase().includes('date')) ? 1 : 0;
+      
+      for (let i = startIdx; i < rows.length; i++) {
+        if (rows[i].length >= 2) {
+          const date = rows[i][0].toString().trim();
+          const text = rows[i].slice(1).join(' ').trim();
+          if (text) {
+            // Handle Excel date serial numbers
+            let formattedDate = date;
+            if (!isNaN(date) && date > 40000) {
+              const excelDate = XLSX.SSF.parse_date_code(date);
+              formattedDate = `${excelDate.y}-${String(excelDate.m).padStart(2, '0')}-${String(excelDate.d).padStart(2, '0')}`;
+            }
+            currentData.push({ date: formattedDate, text });
+          }
+        }
+      }
+      
+      document.getElementById('downloadBtn').disabled = false;
+      if (currentData.length > 0) {
+        alert(`✅ Loaded ${currentData.length} entries from Excel`);
+      } else {
+        alert('❌ No valid data found. Expected format: column A = date, column B = text');
+      }
+    }
+
+    function loadSample() {
+      const select = document.getElementById('sampleSelect');
+      const type = select.value;
+      
+      if (!type) {
+        alert('Please select a sample dataset first');
+        return;
+      }
+      
+      currentData = sampleDatasets[type];
+      document.getElementById('downloadBtn').disabled = false;
+      fileInfo.textContent = `📊 Sample: ${select.options[select.selectedIndex].text}`;
+      fileInfo.style.display = 'block';
+      alert(`✅ Loaded ${currentData.length} sample entries`);
+    }
+
+    function downloadData() {
+      if (currentData.length === 0) {
+        alert('No data to download');
+        return;
+      }
+
+      const csv = 'Date,Text\n' + currentData.map(d => `${d.date},"${d.text.replace(/"/g, '""')}"`).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sentiment-sample-${size}.txt`;
+      a.download = `sentiment-data-${new Date().toISOString().split('T')[0]}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
 
-    function loadExample(type) {
-      document.getElementById('dataInput').value = examples[type];
-    }
-
     function calculateSentiment(text) {
-      const positive = ['good', 'great', 'excellent', 'amazing', 'love', 'best', 'perfect', 'wonderful', 'fantastic', 'awesome', 'happy', 'helpful', 'grateful', 'excited', 'better', 'smoothly', 'exceeded'];
-      const negative = ['bad', 'terrible', 'awful', 'hate', 'worst', 'horrible', 'poor', 'disappointing', 'frustrated', 'disappointed', 'rough', 'wrong', 'frustrating', 'damaged', 'crashing', 'unacceptable', 'issues'];
+      const positive = ['good', 'great', 'excellent', 'amazing', 'love', 'best', 'perfect', 'wonderful', 'fantastic', 'awesome', 'happy', 'helpful', 'grateful', 'excited', 'better', 'smoothly', 'exceeded', 'incredible', 'outstanding', 'appreciated', 'intuitive'];
+      const negative = ['bad', 'terrible', 'awful', 'hate', 'worst', 'horrible', 'poor', 'disappointing', 'frustrated', 'disappointed', 'rough', 'wrong', 'frustrating', 'damaged', 'crashing', 'unacceptable', 'issues', 'broken', 'confusing', 'annoying', 'critical', 'impossible'];
       
       const words = text.toLowerCase().split(/\W+/);
       let score = 0;
@@ -292,30 +501,20 @@
     }
 
     function analyzeSentiment() {
-      const input = document.getElementById('dataInput').value.trim();
-      if (!input) return;
-
-      const lines = input.split('\n').filter(l => l.trim());
-      const data = [];
-      
-      lines.forEach(line => {
-        const match = line.match(/^(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/);
-        if (match) {
-          const [, date, text] = match;
-          const sentiment = calculateSentiment(text);
-          data.push({ date, text, sentiment });
-        }
-      });
-
-      if (data.length === 0) {
-        alert('No valid data found. Make sure each line starts with YYYY-MM-DD | followed by text');
+      if (currentData.length === 0) {
+        alert('Please upload a file or load sample data first');
         return;
       }
 
-      data.sort((a, b) => new Date(a.date) - new Date(b.date));
+      const dataWithSentiment = currentData.map(item => ({
+        ...item,
+        sentiment: calculateSentiment(item.text)
+      }));
+
+      dataWithSentiment.sort((a, b) => new Date(a.date) - new Date(b.date));
       
-      renderChart(data);
-      updateStats(data);
+      renderChart(dataWithSentiment);
+      updateStats(dataWithSentiment);
     }
 
     function renderChart(data) {
@@ -355,7 +554,7 @@
                   const item = data[context.dataIndex];
                   return [
                     `Sentiment: ${item.sentiment.toFixed(2)}`,
-                    `Text: ${item.text.substring(0, 60)}...`
+                    `Text: ${item.text.substring(0, 60)}${item.text.length > 60 ? '...' : ''}`
                   ];
                 }
               },
@@ -407,6 +606,16 @@
       document.getElementById('positiveCount').textContent = positive;
       document.getElementById('negativeCount').textContent = negative;
       document.getElementById('neutralCount').textContent = neutral;
+    }
+
+    function resetAll() {
+      currentData = [];
+      if (chart) chart.destroy();
+      document.getElementById('chartContainer').classList.remove('show');
+      document.getElementById('fileInput').value = '';
+      document.getElementById('sampleSelect').value = '';
+      document.getElementById('fileInfo').style.display = 'none';
+      document.getElementById('downloadBtn').disabled = true;
     }
   </script>
 </body>
